@@ -338,7 +338,7 @@ Narrow it with `Status` (an array) or `MaxResults`. For a summary list rather th
 
 A permit case is built from a template (a business case, identified by its `BusCaseId`). The template decides which data details, people roles, addresses and documents a case needs. Read the template's expectation first, use it to build your intake form, then send the completed form with `permit.submitCase`, which creates the case, attaches its people, addresses and documents, and checks that Permit saved everything.
 
-> `permit.submitCase`, `resubmit`, `resubmitFailed`, `rotateSubmissions`, `listSubmissions` and `getSubmission` are not in release 1.1.0. `permit.getTemplateDefaults` is.
+> Everything in this section is in release 1.2.0 except asset addresses (`assetId`, `assetType`, `featureAssetId` and `featureClass` on `addresses`), which arrive with [#36](https://github.com/city-of-saint-louis/trimble-unity/pull/36). In 1.2.0, every address needs street fields.
 
 ### Read the template's expectation
 
@@ -404,6 +404,7 @@ Each part of the expectation becomes part of the submission you pass to `submitC
 | `roles[].required` | `people[].role` | At least one person has each required role, given as its code or `roleId` | `REQUIRED_ROLE_MISSING`, `UNKNOWN_ROLE` |
 | `roles[].requiredFields` | `people[]` fields | `name`, `address`, `city`, `state`, `zip`, `email` and `phone` must be filled for that role. Any other field name gives only a warning | `REQUIRED_PERSON_FIELD_MISSING`, `UNKNOWN_REQUIRED_FIELD` |
 | `addressRequired` | `addresses` | At least one address. The first is the master address | `ADDRESS_REQUIRED` |
+| (every template) | `addresses[]` fields | Each address needs an asset (`assetId` and `assetType`) or a street address (`streetName` plus `streetNumber` or `crossStreet`). `field` names what is missing | `ADDRESS_INCOMPLETE` |
 | `documentLabels[].required` | `documents[].label` | A document with each required label | `REQUIRED_DOCUMENT_MISSING` |
 | `documentLabels[].label` | `documents[].label` | Every label must be one of the template's labels | `UNKNOWN_DOCUMENT_LABEL` |
 
@@ -433,14 +434,7 @@ async function submitPermit(form) {
       busCaseId: form.busCaseId,
       caseName: `Rear deck ${form.referenceNumber}`,
       location: form.siteAddress,
-      addresses: [{
-        streetNumber: form.streetNumber,
-        streetName: form.streetName,
-        streetType: form.streetType,
-        city: form.city,
-        state: form.state,
-        zip: form.zip
-      }],
+      addresses: [buildAddress(form)],
       people: [{ role: 'TUTAPPL', name: form.applicantName, address: form.applicantAddress }],
       dataDetails: {
         TUTDESC: form.workDescription,
@@ -455,9 +449,29 @@ async function submitPermit(form) {
   )
   return result
 }
+
+// Prefer the asset when the form has one; fall back to the street address.
+function buildAddress(form) {
+  if (form.assetId) {
+    return { assetId: form.assetId, assetType: form.assetType }
+  }
+  return {
+    streetNumber: form.streetNumber,
+    streetName: form.streetName,
+    streetType: form.streetType,
+    city: form.city,
+    state: form.state,
+    zip: form.zip
+  }
+}
 ```
 
 The codes in this example (`TUTAPPL`, `TUTDESC`, `TU Site Plan` and so on) belong to the City's sandbox test template, `TUTBLDGRES`. Use the ones your template's expectation lists.
+
+Each address is a Permit case address, and the first one is the master address. Give the asset when you know it:
+
+- **Asset (preferred):** `assetId` and `assetType`, always together. They are sent as Permit's `AssetId` and `AssetType`, and also as `FeatureAssetId` and `FeatureClass`, because in most cases `AssetId` is the same as `FeatureAssetId` and `AssetType` is the same as `FeatureClass`. When yours differ, pass `featureAssetId` or `featureClass` to send those instead. Street fields are optional with an asset, and are sent if you give them.
+- **Street address:** `streetName`, plus `streetNumber` or `crossStreet`. `streetType`, `streetDirection`, `suite`, `city`, `state` and `zip` are optional. Permit stores the street number as a whole number, so send digits only.
 
 Options:
 
