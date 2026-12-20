@@ -1,20 +1,21 @@
 Part of the [[Maintain Usage Guide|Maintain-Usage-Guide]]. A case flag is a marker staff see on a Trimble Unity Permit case, such as "Stop work order", "Code violation on file" or "Taxes due", with a severity, notes, and dates for when it was applied and completed. This page lists flag kinds and severities, then reads, adds, edits, completes and removes flags.
 
-> **Tested live on 2026-12-19.** On the City's sandbox with release 1.3.0, a `TAXES_DUE` flag kind was set up in Permit's admin site, and a person added, edited, completed and removed flags on a case in the Permit screens while the browser recorded the API calls those screens made. Every example on this page was then run through the wrapper on a disposable `TU-TEST` case, deleted afterwards. Four endpoints, `Pll/Flags/All`, `Pll/FlagSeverity/All` and `Pll/CaseFlags/Update` (which the screens use) and `Pll/CaseFlags/SearchObject`, are **not in Trimble's published contracts**, so the wrapper has no generated method for them; call them with `tu.maintain.runRequest`, and expect that Trimble may change them without notice. The other examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
+> **Tested live on 2026-12-19.** On the City's sandbox with release 1.3.0, a `TAXES_DUE` flag kind was set up in Permit's admin site, and a person added, edited, completed and removed flags on a case in the Permit screens while the browser recorded the API calls those screens made. Every example on this page was then run through the wrapper on a disposable `TU-TEST` case, deleted afterwards. Five endpoints, `Pll/Flags/All`, `Pll/FlagSeverity/All`, `Pll/CaseFlags/Update`, `Pll/CaseFlags/UpdateFlagToComplete` and `Pll/CaseFlags/SearchObject`, are **not in Trimble's published contracts**. The wrapper has generated methods for them from the first release after 1.3.0, built from contracts this project wrote from the screens' calls; expect that Trimble may change them without notice. On 1.3.0, call them with `tu.maintain.runRequest` and the same inputs. The examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
 
 ## The endpoints
 
-| Call | Does | In the contract |
+| Call | Does | In Trimble's contract |
 | --- | --- | --- |
-| `runRequest('Pll/Flags/All', {})` | Every flag kind set up in Permit | No |
-| `runRequest('Pll/FlagSeverity/All', {})` | Every allowed severity | No |
+| `API.Pll.Flags.All()` | Every flag kind set up in Permit | No |
+| `API.Pll.FlagSeverity.All()` | Every allowed severity | No |
 | `API.Pll.CaseFlags.ByCaObjectId(caObjectId)` | Every flag on a case | Yes |
 | `API.Pll.CaseFlags.Add(...)` | Put a flag on a case | Yes |
-| `runRequest('Pll/CaseFlags/Update', {...})` | Edit or complete a flag in place | No |
+| `API.Pll.CaseFlags.Update(CaFlagId, CompletedBy?, DateCompleted?, Notes?, Severity?)` | Edit or complete a flag in place | No |
+| `API.Pll.CaseFlags.UpdateFlagToComplete(CaFlagId, CompletedBy?, DateCompleted?)` | Complete a flag | No |
 | `API.Pll.CaseFlags.Delete(caFlagId)` | Remove one flag that is not completed | Yes |
 | `API.Pll.CaseFlags.DeleteByCaObjectId(caObjectId)` | Remove every flag from a case, completed or not | Yes |
 | `API.Pll.CaseFlags.Search(CaFlagId?, Flag?, FlagDesc?)` | Find case flags on any case by code or description; returns `CaFlagId`s | Yes |
-| `runRequest('Pll/CaseFlags/SearchObject', {...})` | The same search, returning flag records | No |
+| `API.Pll.CaseFlags.SearchObject(CaFlagId?, Flag?, FlagDesc?)` | The same search, returning flag records | No |
 
 ## How a flag is identified
 
@@ -34,8 +35,8 @@ Flag kinds are set up in Permit's admin site; the API cannot create them. List t
 ```js
 async function getFlagSetup() {
   const [{ Value: kinds }, { Value: severities }] = await Promise.all([
-    tu.maintain.runRequest('Pll/Flags/All', {}),
-    tu.maintain.runRequest('Pll/FlagSeverity/All', {})
+    tu.maintain.API.Pll.Flags.All(),
+    tu.maintain.API.Pll.FlagSeverity.All()
   ])
   return {
     kinds: (kinds ?? []).filter(kind => kind.ExpiredFlag !== 'Y'),
@@ -136,11 +137,11 @@ async function ensureCaseFlag(caObjectId, flag) {
 
 ## Edit a flag
 
-`Pll/CaseFlags/Update` changes a flag in place and keeps its `CaFlagId`. Send the `CaFlagId` and the fields to change; fields you leave out keep their values:
+`CaseFlags.Update` changes a flag in place and keeps its `CaFlagId`. Send the `CaFlagId` and the fields to change; fields you leave out keep their values:
 
 ```js
 async function updateCaseFlag(caFlagId, changes) {
-  const { Value: updated } = await tu.maintain.runRequest('Pll/CaseFlags/Update', { CaFlagId: caFlagId, ...changes })
+  const { Value: updated } = await callNamed(tu.maintain.API.Pll.CaseFlags.Update, { CaFlagId: caFlagId, ...changes })
   return updated
 }
 
@@ -152,7 +153,7 @@ Observed: a call with only `CaFlagId` and `Notes`, or only `CaFlagId` and `Sever
 
 Fields sent as `null` are ignored too, so `Update` cannot undo a completion. A `CaFlagId` that does not exist is refused with `Ca Flag Id is null.`
 
-Because this endpoint is not in the published contract, `runRequest` checks nothing before sending; a misspelt field is ignored rather than refused. Read the flag back if the change matters.
+`callNamed` throws on a misspelt field name, because it checks names against the method's inputs. With `runRequest` on 1.3.0, a misspelt field is sent and silently ignored, so read the flag back if the change matters.
 
 ### Complete a flag
 
@@ -171,7 +172,7 @@ async function completeCaseFlag(caFlagId, note) {
 
 `Notes` replaces the existing notes; read the flag first and append if you want to keep them.
 
-The Permit screen's "complete" action uses a fourth unpublished endpoint, `Pll/CaseFlags/UpdateFlagToComplete` (`CaFlagId`, `CompletedBy`, `DateCompleted`). It works, but it answers `Status: 0` even for a `CaFlagId` that does not exist, and its response echoes the inputs rather than the saved flag, so `Update` is the safer choice. The Permit screen sends a date only, so flags completed there show midnight local time in `DateCompleted`.
+The Permit screen's "complete" action uses `CaseFlags.UpdateFlagToComplete(caFlagId, completedBy, dateCompleted)`. It works, but it answers `Status: 0` even for a `CaFlagId` that does not exist, and its response echoes the inputs rather than the saved flag, so `Update` is the safer choice. The Permit screen sends a date only, so flags completed there show midnight local time in `DateCompleted`.
 
 ## Remove flags
 
@@ -192,7 +193,7 @@ Deleting cannot be undone, and a deleted flag leaves no trace on the case. If st
 
 ## Find cases with a flag
 
-`CaseFlags.Search` filters case flags on every case by the flag's code (`Flag`) or description (`FlagDesc`) and returns `CaFlagId`s, not cases. `runRequest('Pll/CaseFlags/SearchObject', { Flag: 'TAXES_DUE' })` takes the same filters and returns the flag records instead, each with its `CaObjectId` and `CaseNumber`. Pass `Flag` as one string: an array makes the service answer HTTP 500. `FlagDesc` matches part of the description. Neither call filters by case: a `CaObjectId` input is ignored, so filter the results yourself. For richer filters, use a Permit saved search built in Maintain (`Ams/Search/PllSaved` and `Ams/Search/Execute`) or the query language; see [[Queries and Saved Searches|Maintain-Queries-and-Saved-Searches]].
+`CaseFlags.Search` filters case flags on every case by the flag's code (`Flag`) or description (`FlagDesc`) and returns `CaFlagId`s, not cases. `CaseFlags.SearchObject(undefined, 'TAXES_DUE')` takes the same filters and returns the flag records instead, each with its `CaObjectId` and `CaseNumber`. Pass `Flag` as one string: an array makes the service answer HTTP 500. `FlagDesc` matches part of the description. Neither call filters by case: a `CaObjectId` input is ignored, so filter the results yourself. For richer filters, use a Permit saved search built in Maintain (`Ams/Search/PllSaved` and `Ams/Search/Execute`) or the query language; see [[Queries and Saved Searches|Maintain-Queries-and-Saved-Searches]].
 
 ## A worked example: flag cases at an address with an open violation
 
