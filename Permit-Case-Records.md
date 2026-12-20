@@ -22,24 +22,24 @@ async function getCaseRecordSetup() {
 }
 ```
 
-None of the four is in Trimble's published contracts. The IDs differ between the sandbox and production, so look them up by code rather than hard-coding them.
+None of the four is in Trimble's published contracts. The IDs will differ between the environments, so look them up by code rather than hard-coding them.
 
 **Know who is acting.** `AppliedBy`, `CompletedBy`, `Issuedby` and `ReleasedBy` hold a Maintain employee SID. For the integration login, `tu.maintain.employee.current()` resolves with `Value.EmployeeSid`. Where the tables say a field defaults to the caller, Permit fills it in when you leave it out.
 
-**Completing is permanent.** Permit refuses to delete a completed condition or violation (`Completed Record: cannot be deleted`), and nothing in the API reopens one. Complete a record only when it is really resolved.
+**Completing is permanent.** Permit refuses to delete a completed condition or violation (`Completed Record: cannot be deleted`), and nothing in the API reopens one. Complete a record only when it really is resolved.
 
 **Several calls report success for IDs that don't exist.** `CaseViolations.CompleteViolations`, `CaseObjectComments.Update` and `CaseObjectComments.Delete` answer `Status: 0` for an unknown ID. Read the record back if it matters.
 
 ## People
 
-| Call | Does | In Trimble's contract |
-| --- | --- | --- |
-| `API.Pll.CasePeople.ByCaObjectId(caObjectId)` | Every person on a case, with their `Roles` | Yes |
-| `API.Pll.CasePeople.Add(...)` | Put a person on a case | Yes |
-| `API.Pll.CasePeople.Update(...)` | Replace a person's details | No |
-| `API.Pll.CasePeople.UpdateRoles(CaPeopleId, RoleIds)` | Replace a person's roles | No |
-| `API.Pll.CasePeople.Delete(caPeopleId)` | Remove one person | Yes |
-| `API.Pll.CasePeople.Search(...)`, `SearchObject(...)` | Find people by name, role or case; IDs or records | Yes |
+| Call | Does |
+| --- | --- |
+| `API.Pll.CasePeople.ByCaObjectId(caObjectId)` | Every person on a case, with their `Roles` |
+| `API.Pll.CasePeople.Add(...)` | Put a person on a case |
+| `API.Pll.CasePeople.Update(...)` | Replace a person's details |
+| `API.Pll.CasePeople.UpdateRoles(CaPeopleId, RoleIds)` | Replace a person's roles |
+| `API.Pll.CasePeople.Delete(caPeopleId)` | Remove one person |
+| `API.Pll.CasePeople.Search(...)`, `SearchObject(...)` | Find people by name, role or case; IDs or records |
 
 ### Add a person
 
@@ -75,13 +75,13 @@ Observed:
 - **An unknown `RoleId` is not refused.** The person is saved with a role that has no `RoleCode`. That's why the example looks the role up first.
 - Leaving `RoleIds` out adds a person with no roles.
 - `AddToPeople: true` did not create a people-directory record; `PeopleId` stayed `null`.
-- A role's `RequiredFields` (for example `name|address`) are what the Permit screens ask for. `Add` didn't enforce them.
+- A role's `RequiredFields` (for example, `name|address`) are what Respond asks for. `Add` didn't enforce them.
 
 ### Edit a person
 
 `CasePeople.Update` keeps the person's `CaPeopleId` and roles, but **every field you leave out is cleared**, including `Name` and the address. A call with only `CaPeopleId` and a new phone number left the person with a phone number and nothing else.
 
-There is a second trap: `Update` takes the field names `Add` takes, `City` and `Company`, while `ByCaObjectId` reads them back as `CityName` and `CompanyName`. Send a record back exactly as you read it and the service ignores those two names, so the city and company are cleared.
+There is a second trap: `Update` takes the field names `Add` takes, `City` and `Company`, while `ByCaObjectId` reads them back as `CityName` and `CompanyName`. Send a record back exactly as you read it, and the service ignores those two names, so the city and company are cleared.
 
 So read the person, map the fields, and send everything back:
 
@@ -142,7 +142,7 @@ It resolves with the person's roles after the change. Like `Add`, it saves an un
 
 ### Find and remove people
 
-`CasePeople.Search` takes `Name`, `RoleCode`, `CaObjectId`, `Email` and the address fields, and returns `CaPeopleId`s; `Name` matched part of the name. `SearchObject` takes the same fields and returns the records. Both filter by `CaObjectId`.
+`CasePeople.Search` takes `Name`, `RoleCode`, `CaObjectId`, `Email` and the address fields, and returns `CaPeopleId`s; `Name` matches part of the name. `SearchObject` takes the same fields and returns the records. Both filter by `CaObjectId`.
 
 `CasePeople.Delete(caPeopleId)` removes one person. The read includes login IDs of the staff who created and changed each record (`CreatedByLoginId` and so on); don't log them unless you need them.
 
@@ -150,13 +150,13 @@ It resolves with the person's roles after the change. Like `Add`, it saves an un
 
 Case notes are internal notes on a case, separate from comments.
 
-| Call | Does | In Trimble's contract |
-| --- | --- | --- |
-| `API.Pll.CaseNotes.ByCaObjectId(caObjectId)` | Every note on a case | Yes |
-| `API.Pll.CaseNotes.Add(...)` | Add a note | Yes |
-| `API.Pll.CaseNotes.Update(CaNotesId, Notes?, printOnCase?)` | Edit a note in place | No |
-| `API.Pll.CaseNotes.Delete(caNotesId)` | Remove one note | Yes |
-| `API.Pll.CaseNotes.Search(...)` | Find notes; returns `CaNotesId`s | Yes |
+| Call | Does |
+| --- | --- |
+| `API.Pll.CaseNotes.ByCaObjectId(caObjectId)` | Every note on a case |
+| `API.Pll.CaseNotes.Add(...)` | Add a note |
+| `API.Pll.CaseNotes.Update(CaNotesId, Notes?, printOnCase?)` | Edit a note in place |
+| `API.Pll.CaseNotes.Delete(caNotesId)` | Remove one note |
+| `API.Pll.CaseNotes.Search(...)` | Find notes; returns `CaNotesId`s |
 
 ```js
 const { Value: note } = await callNamed(tu.maintain.API.Pll.CaseNotes.Add, {
@@ -414,10 +414,10 @@ async function attachToCase(caObjectId, fileName, bytes, type, label) {
 
 Observed:
 
-- The upload answers a `files` list (each with `reldocsId`, `name`, `size` and a download URL) instead of the usual `Value`. **`reldocsId` is a string**, while reads return the ID as a number, hence the `Number(...)` above.
+- The upload accepts a `files` list (each with `reldocsId`, `name`, `size`, and a download URL) instead of the usual `Value`. **`reldocsId` is a string**, while reads return the ID as a number, hence the `Number(...)` above.
 - Some file types are refused, `.exe` among them (`The file type ".exe" is not permitted for security reasons.`).
 - The plain JSON `CaseRelDocs.Add` was refused with `File name is required.` even with `Filename`, `Url` and `Comments` filled in, so it could not add a link to a case.
-- **`LabelText` is not checked** against the template's document labels: any text is saved. Staff use labels to see which required documents are present, so match the label exactly. Labelling needs a login whose role has the "Related Documents - Edit" permission.
+- **`LabelText` is not checked** against the template's document labels: any text is saved. Staff use labels to see which required documents are present, so match the label exactly. Labeling requires a login with the "Related Documents - Edit" permission.
 - `Update` changes only the fields you send. `ByCaObjectId` reads `CommentText` back as `Comments`, and the document's ID as `ReldocsId`.
 - `Size` read `0` for every file in `ByCaObjectId`, so don't rely on it.
 
