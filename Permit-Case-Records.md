@@ -1,7 +1,5 @@
 Part of the [[Maintain Usage Guide|Maintain-Usage-Guide]]. Besides tasks, flags and fees, a Trimble Unity Permit case holds people, notes, conditions, instruments (bonds and liens), violations, comments and documents. This page reads, adds, edits, completes and removes each of them, and points out where Permit behaves in ways the API contracts don't say.
 
-> **Tested live on 2026-12-19.** Every call on this page was run through the wrapper on the City's sandbox, on an open test case and on disposable `TU-TEST` cases. Only records the tests created were changed, and each was deleted afterwards. Twelve endpoints marked "No" in the tables below are **not in Trimble's published contracts**. The Permit case screens use them. The wrapper has generated methods for them from the first release after 1.3.0, built from contracts this project wrote from the screens' calls; expect that Trimble may change them without notice. On 1.3.0, call them with `tu.maintain.runRequest('Pll/<Group>/<Action>', inputs)` and the same inputs. The examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
-
 ## Before you start
 
 **Look IDs up in the setup lists.** Condition kinds, violation kinds, instrument types and people roles are set up in Permit's admin site; the API cannot create them. Read them with:
