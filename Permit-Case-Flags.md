@@ -150,6 +150,8 @@ await updateCaseFlag(caFlagId, { Severity: 'FLAG' })
 
 Observed: a call with only `CaFlagId` and `Notes`, or only `CaFlagId` and `Severity`, changed just that field. `Update` checks the severity as `Add` does (`Severity is invalid.`). Permit fills in `ModifiedBy` and `DateModified`. The Permit screen's edit uses this same call.
 
+Fields sent as `null` are ignored too, so `Update` cannot undo a completion. A `CaFlagId` that does not exist is refused with `Ca Flag Id is null.`
+
 Because this endpoint is not in the published contract, `runRequest` checks nothing before sending; a misspelt field is ignored rather than refused. Read the flag back if the change matters.
 
 ### Complete a flag
@@ -167,7 +169,9 @@ async function completeCaseFlag(caFlagId, note) {
 }
 ```
 
-`Notes` replaces the existing notes; read the flag first and append if you want to keep them. The Permit screen sends a date only, so flags completed there show midnight local time in `DateCompleted`.
+`Notes` replaces the existing notes; read the flag first and append if you want to keep them.
+
+The Permit screen's "complete" action uses a fourth unpublished endpoint, `Pll/CaseFlags/UpdateFlagToComplete` (`CaFlagId`, `CompletedBy`, `DateCompleted`). It works, but it answers `Status: 0` even for a `CaFlagId` that does not exist, and its response echoes the inputs rather than the saved flag, so `Update` is the safer choice. The Permit screen sends a date only, so flags completed there show midnight local time in `DateCompleted`.
 
 ## Remove flags
 
@@ -188,7 +192,7 @@ Deleting cannot be undone, and a deleted flag leaves no trace on the case. If st
 
 ## Find cases with a flag
 
-`CaseFlags.Search` filters case flags on every case by the flag's code (`Flag`) or description (`FlagDesc`) and returns `CaFlagId`s, not cases. `runRequest('Pll/CaseFlags/SearchObject', { Flag: ['TAXES_DUE'] })` takes the same filters and returns the flag records instead, each with its `CaObjectId` and `CaseNumber`. For richer filters, use a Permit saved search built in Maintain (`Ams/Search/PllSaved` and `Ams/Search/Execute`) or the query language; see [[Queries and Saved Searches|Maintain-Queries-and-Saved-Searches]].
+`CaseFlags.Search` filters case flags on every case by the flag's code (`Flag`) or description (`FlagDesc`) and returns `CaFlagId`s, not cases. `runRequest('Pll/CaseFlags/SearchObject', { Flag: 'TAXES_DUE' })` takes the same filters and returns the flag records instead, each with its `CaObjectId` and `CaseNumber`. Pass `Flag` as one string: an array makes the service answer HTTP 500. `FlagDesc` matches part of the description. Neither call filters by case: a `CaObjectId` input is ignored, so filter the results yourself. For richer filters, use a Permit saved search built in Maintain (`Ams/Search/PllSaved` and `Ams/Search/Execute`) or the query language; see [[Queries and Saved Searches|Maintain-Queries-and-Saved-Searches]].
 
 ## A worked example: flag cases at an address with an open violation
 
