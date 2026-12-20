@@ -1,6 +1,6 @@
 Part of the [[Maintain Usage Guide|Maintain-Usage-Guide]]. Equipment, labor and material (ELM) costs record what a job used: who worked on it and for how long, which vehicles and tools ran, and which stock was issued. This page reads, adds and removes them on work orders, and covers the inspection and service request equivalents.
 
-> **What has been checked.** Inputs on this page come from Trimble's contracts in `test/contracts/maintain/ams-{labor,equipment,material}-cost.openapi.json`. The live contract tests read costs from the City's sandbox, but every add was refused there for lack of a real work order or permission (see [Permissions](#permissions-and-common-refusals)), so no cost has been added end to end through the wrapper yet. Try your first adds on a sandbox work order.
+> **Tested live on 2026-12-19, partly.** The City's sandbox has no work order, inspection or service request templates, and the API cannot create them, so no work order could be made to put costs on. What was run (release 1.3.0): the `cost.getWorkOrder…` reads and `runRequest` with SIDs only, which Maintain accepts; the labor add, which Maintain refuses for a work order that does not exist (see [Permissions](#permissions-and-common-refusals)); and adding, finding and deleting test equipment and material, which worked. The add, correct and delete examples follow Trimble's contracts in `test/contracts/maintain/ams-{labor,equipment,material}-cost.openapi.json`, but have not yet saved a cost. Try them on a sandbox work order first.
 
 ## What is available
 
@@ -57,7 +57,7 @@ Each row has its own ID (`LaborCostId`, `EquipmentCostId` or `MaterialCostId`, w
 - Equipment: `EquipmentSid`, `EquipmentUid`, `Description`, `HoursRequired`, `UnitsRequired`, `InitialRead`, `FinalRead`, `OperatorId`.
 - Material: `MaterialSid`, `MaterialUid`, `Description`, `UnitsRequired`, `Source`, `StockModified`.
 
-The helpers send only `WorkOrderSids` to the `…CostsByWorkOrder` endpoints, although the contract lists `WorkOrderIds` as required too. To read the costs of several work orders in one call, use `runRequest` the same way:
+The helpers send only `WorkOrderSids` to the `…CostsByWorkOrder` endpoints, although the contract lists `WorkOrderIds` as required too. Observed: Maintain accepts SIDs alone (it resolved with an empty list for a SID that does not exist rather than refusing). To read the costs of several work orders in one call, use `runRequest` the same way:
 
 ```js
 const { Value: laborRows } = await tu.maintain.runRequest('Ams/LaborCost/WorkOrderCostsByWorkOrder', {
@@ -154,7 +154,7 @@ const { Value: equipmentSids } = await callNamed(tu.maintain.API.Ams.Equipment.S
 const { Value: equipment } = await tu.maintain.API.Ams.Equipment.ByIds(equipmentSids)
 ```
 
-`Equipment.Search` returns `EquipmentSid`s; `ByIds` loads the records, with `EquipmentUid` and `Description`.
+`Equipment.Search` returns `EquipmentSid`s; `ByIds` loads the records, with `EquipmentUid` and `Description`. Observed: `Description` matches part of the description, so `'VACTOR'` found equipment described as `'… VACTOR'`.
 
 ## Add material
 
@@ -182,7 +182,7 @@ Storeroom material can be issued from stock when it is added; `StockModified` on
 | `Source` | Where the material came from |
 | `TaskIds`, `Entities`, `AcctNum` | As for labor |
 
-Find material with `API.Ams.Material.Search` (filters such as `Description` and `Category`, as arrays) and `API.Ams.Material.ByIds`, or list it with `API.Ams.Material.All(true)`.
+Find material with `API.Ams.Material.Search` (filters such as `Description` and `Category`, as arrays), or list it with `API.Ams.Material.All(true)`. Observed: unlike `Equipment.Search`, `Material.Search` returns full material records (`MaterialSid`, `MaterialUid`, `Description`, `UnitCost`, `StockOnHand`, `Storeroom` and so on), not IDs, so there is no need for `ByIds`. `Description` matches part of the description here too.
 
 ## Delete a cost
 
@@ -252,15 +252,16 @@ Material costs exist only on work orders.
 
 ## Permissions and common refusals
 
-Maintain checks the integration login's rights on each add. These are the messages the City's sandbox returned when the live tests called the adds:
+Maintain checks the integration login's rights on each add. These are the messages the City's sandbox returned:
 
-| Message | Meaning |
+| Message | When the sandbox gave it |
 | --- | --- |
-| `EmployeeSidsAndContractorSidsAreNull` | A labor add had neither `EmployeeSids` nor `ContractorSids` |
-| `NoPermissionToAddEquipmentToWorkorder` | The login's group may not add equipment to that work order |
-| `NoPermissionToAddMaterialToWorkorder` | The login's group may not add material to that work order |
+| `EmployeeSidsAndContractorSidsAreNull` | A labor add with neither `EmployeeSids` nor `ContractorSids` (live contract test) |
+| `NotAuthorizedToAddLaborToWorkOrder` (`Status` 2, "Not authorized to add labor to work order …") | A labor add with an employee and a rate flag, for a work order that does not exist (2026-12-19) |
+| `NoPermissionToAddEquipmentToWorkorder` | An equipment add for a work order that does not exist (live contract test) |
+| `NoPermissionToAddMaterialToWorkorder` | A material add for a work order that does not exist (live contract test) |
 
-The sandbox gave the last two for a work order that does not exist, so they can also mean a wrong work order ID or SID, or one the login cannot see. Check the keys, then the group's work order cost permissions in Maintain.
+Maintain reports a missing work order as a permission problem, so these messages can mean a wrong work order ID or SID, or one the login cannot see, as well as a missing permission. Check the keys first, then the group's work order cost permissions in Maintain. Because the work order check comes first, the sandbox could not show what Maintain says when the rate flag or cost code is missing.
 
 A refused add rejects with Maintain's response body (`Status` not 0, with `ErrorMessages`); see [[Errors and Troubleshooting|Maintain-Errors-and-Troubleshooting]].
 

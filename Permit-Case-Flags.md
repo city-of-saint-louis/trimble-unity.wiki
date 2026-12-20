@@ -1,6 +1,6 @@
 Part of the [[Maintain Usage Guide|Maintain-Usage-Guide]]. A case flag is a marker staff see on a Trimble Unity Permit case, such as "Stop work order", "Code violation on file" or "Fees on hold", with a severity, notes, and dates for when it was applied and resolved. This page reads, adds, updates and removes flags.
 
-> **What has been checked.** The inputs come from Trimble's contract in `test/contracts/maintain/pll-case-flags.openapi.json`. The live contract tests ran each flag endpoint against the City's sandbox with a case that does not exist, so `ByCaObjectId` and `Search` were confirmed, while `Add` was refused (`Ca Object Id is Invalid.`) and `Delete` gave HTTP 500, as expected with no real case. No flag has been added end to end through the wrapper yet: try it on a sandbox case first. Flags have no helper module; the examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
+> **Tested live on 2026-12-19, partly.** On the City's sandbox (release 1.3.0, a disposable `TU-TEST` case, deleted afterwards), `ByCaObjectId`, `Search` and `DeleteByCaObjectId` worked. `Add` could not be completed: the sandbox has no flag kinds set up, and the API has no way to create one, so every `FlagId` tried was refused. The add, update and resolve examples below follow the contract but have not yet saved a flag. Set up a flag kind in Permit's admin site and try them on a sandbox case before relying on them. Flags have no helper module; the examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
 
 ## The endpoints
 
@@ -73,6 +73,8 @@ if (await hasActiveFlag(caObjectId, STOP_WORK_FLAG_ID)) {
 - **From Permit's admin site:** the flag setup lists each flag's ID.
 
 `Severity` is a string whose allowed values are set up in Permit, and the contract does not list them. Copy a value from an existing flag rather than guessing.
+
+Observed: Permit checks both. With no flag kinds on the sandbox, `Add` was refused with `Flag Id is Invalid.` and `Severity is invalid.` for every severity tried (`H`, `HIGH`, `High`, `MEDIUM`, `M`, `LOW`, `L`, `1`, `CRITICAL`, `WARNING`, `INFO`). The severity check may depend on the flag kind, so this does not show that those values are wrong in general. A refused add rejects with `Status: 1` and those lines in `Message`; `ErrorMessages` was empty.
 
 ## Add a flag
 

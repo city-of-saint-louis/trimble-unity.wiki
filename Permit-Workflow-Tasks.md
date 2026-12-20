@@ -1,6 +1,6 @@
 Part of the [[Maintain Usage Guide|Maintain-Usage-Guide]]. When Trimble Unity Permit creates a case, it copies the template's workflow onto the case as **case tasks**: reviews, inspections, approvals and so on. This page reads a case's tasks, finds the ones waiting for someone, gives a task its result, assigns and schedules tasks, and comments on them.
 
-> **What has been checked.** The inputs come from Trimble's contracts in `test/contracts/maintain/pll-case-task*.openapi.json`. The live contract tests ran each task endpoint against the City's sandbox with IDs that match no case, so reads were confirmed but no task has been resulted, scheduled or updated end to end through the wrapper yet. Use a sandbox case first. None of these endpoints has a helper module; the examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
+> **Tested live on 2026-12-19, partly.** On the City's sandbox (release 1.3.0, a disposable `TU-TEST` case, deleted afterwards), `CaseTask.ByCaObjectId`, `CaseTask.Search`, `CaseTask.ByIds` and `CaseTaskResults.ByCaTaskIds` worked. The sandbox template has no workflow tasks, so a new case has none, and the API cannot create task definitions: `CaseTask.Add` with a made-up `TaskId`, and `SetResult` and `Update` on a task that does not exist, gave HTTP 500, and `CaseTaskComments.Add` was refused with `CaTaskIdIsInvalid`. The result, assignment, scheduling and comment examples below follow the contract but have not yet changed a real task. Add tasks to a sandbox template in Permit's admin site and try them before relying on them. None of these endpoints has a helper module; the examples use the generated methods and `callNamed` from [[Calling Generated Endpoints|Maintain-Calling-Generated-Endpoints]].
 
 ## How a task is identified
 
@@ -77,7 +77,7 @@ async function getInbox(employeeSid) {
 }
 ```
 
-`TaskType` narrows it to one kind of task. `ByIds` refuses an empty list (`CaTaskIdIsNull`), hence the check.
+`TaskType` narrows it to one kind of task. On the sandbox `ByIds([])` resolved with nothing, but the live contract test saw `CaTaskIdIsNull` for a missing list, so the check skips the call.
 
 ## Give a task its result
 
@@ -121,7 +121,7 @@ async function completeTask(caTaskId, resultCode, completedBySid) {
 
 `SetResult` resolves with the updated task. Read the case's tasks again afterwards to see what the result opened: the next task's `TaskAvailableFlag` becomes `'Y'`.
 
-Checking the code first, as above, gives a clear message that lists the allowed codes, instead of whatever Permit answers.
+Checking the code first, as above, gives a clear message that lists the allowed codes. On the sandbox, `SetResult` for a task that does not exist answered with a bare HTTP 500 (`TUError` code 6), which says nothing about the cause.
 
 ### Complete a task by its code
 
