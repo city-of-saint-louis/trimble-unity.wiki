@@ -23,6 +23,7 @@ How to use the `trimble-unity` wrapper with Trimble Unity Maintain (Cityworks) a
 - [[Permit Submission Retries|Permit-Submission-Retries]]: retry unfinished submissions and keep the cache tidy
 - [[Permit Workflow Tasks|Permit-Workflow-Tasks]]: read a case's tasks, set results, assign, schedule inspections, comment
 - [[Permit Case Flags|Permit-Case-Flags]]: read, add, update, resolve and remove flags
+- [[Permit Case Records|Permit-Case-Records]]: people, notes, conditions, instruments and releases, violations, comments and documents
 - [[Permit Fees and Payments|Permit-Fees-and-Payments]]: balances, adding fees, recording payments, voids and refunds
 
 ## How the wrapper is organized

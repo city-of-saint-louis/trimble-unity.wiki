@@ -23,4 +23,5 @@
 - [[Submission Retries|Permit-Submission-Retries]]
 - [[Workflow Tasks|Permit-Workflow-Tasks]]
 - [[Case Flags|Permit-Case-Flags]]
+- [[Case Records|Permit-Case-Records]]
 - [[Fees and Payments|Permit-Fees-and-Payments]]

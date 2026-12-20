@@ -222,6 +222,7 @@ When the violation closes, call `completeCaseFlag` for each `caFlagId` you recor
 
 ## See also
 
+- [[Permit Case Records|Permit-Case-Records]]
 - [[Permit Workflow Tasks|Permit-Workflow-Tasks]]
 - [[Permit Fees and Payments|Permit-Fees-and-Payments]]
 - [[Permit Case Intake|Permit-Case-Intake]]
